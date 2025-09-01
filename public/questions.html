@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Setup - InsightPro Business Solutions</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <a href="/" class="logo">
+                <div class="logo-icon">IP</div>
+                <span class="company-name">InsightPro</span>
+            </a>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="form-container">
+            <h1>Complete Your Profile</h1>
+            <form id="questionsForm">
+                <!-- Personal Information -->
+                <h3>Personal Details</h3>
+                <div class="form-group">
+                    <label for="petName">Companion Name</label>
+                    <input type="text" id="petName" name="petName" placeholder="Your pet's name" required>
+                </div>
+                <div class="form-group">
+                    <label for="birthCity">Origin City</label>
+                    <input type="text" id="birthCity" name="birthCity" placeholder="City where you were born" required>
+                </div>
+                <div class="form-group">
+                    <label for="favoriteColor">Preferred Color</label>
+                    <input type="text" id="favoriteColor" name="favoriteColor" placeholder="Your favorite color" required>
+                </div>
+                <div class="form-group">
+                    <label for="mothersName">Family Reference</label>
+                    <input type="text" id="mothersName" name="mothersName" placeholder="Your mother's name" required>
+                </div>
+                
+                <!-- Custom Business Insights Section -->
+                <div class="custom-questions-section">
+                    <h3>Custom Business Insights</h3>
+                    <p style="color: var(--dark-gray); margin-bottom: 1.5rem; font-style: italic;">
+                        Add personalized questions to help us understand your business needs better.
+                    </p>
+                    <div id="customQuestionsContainer">
+                        <!-- Custom questions will be added here dynamically -->
+                    </div>
+                    <button type="button" id="addCustomQuestionBtn" class="btn-secondary">Add Business Insight</button>
+                </div>
+                
+                <button type="submit">Complete Profile Setup</button>
+            </form>
+            <div id="message" class="message"></div>
+        </div>
+    </div>
+
+    <script>
+        let customQuestionCount = 0;
+
+        // Add a new custom question input pair
+        function addCustomQuestion(question = '', answer = '') {
+            customQuestionCount++;
+            const container = document.getElementById('customQuestionsContainer');
+            
+            const questionDiv = document.createElement('div');
+            questionDiv.className = 'custom-question-pair';
+            questionDiv.dataset.questionId = customQuestionCount;
+            
+            questionDiv.innerHTML = `
+                <div class="form-group">
+                    <label>Business Insight ${customQuestionCount}:</label>
+                    <input type="text" class="custom-question" placeholder="e.g., What industry challenges do you face?" value="${question}" required>
+                </div>
+                <div class="form-group">
+                    <label>Your Response:</label>
+                    <input type="text" class="custom-answer" placeholder="Provide detailed insights..." value="${answer}" required>
+                </div>
+                <button type="button" class="remove-question-btn btn-danger" onclick="removeCustomQuestion(${customQuestionCount})">Remove</button>
+                <hr>
+            `;
+            
+            container.appendChild(questionDiv);
+        }
+
+        // Remove a custom question
+        function removeCustomQuestion(questionId) {
+            const questionDiv = document.querySelector(`[data-question-id="${questionId}"]`);
+            if (questionDiv) {
+                questionDiv.remove();
+            }
+        }
+
+        // Load existing responses if updating
+        async function loadExistingResponses() {
+            try {
+                const response = await fetch('/api/user-responses');
+                const data = await response.json();
+
+                if (data) {
+                    // Load basic responses
+                    document.getElementById('petName').value = data.pet_name || '';
+                    document.getElementById('birthCity').value = data.birth_city || '';
+                    document.getElementById('favoriteColor').value = data.favorite_color || '';
+                    document.getElementById('mothersName').value = data.mothers_name || '';
+                    
+                    // Load custom questions
+                    if (data.custom_questions && data.custom_questions.length > 0) {
+                        data.custom_questions.forEach(cq => {
+                            addCustomQuestion(cq.question, cq.answer);
+                        });
+                    } else {
+                        // Add at least one custom question for new users
+                        addCustomQuestion();
+                    }
+                } else {
+                    // Add at least one custom question for new users
+                    addCustomQuestion();
+                }
+            } catch (error) {
+                console.error('Error loading existing responses:', error);
+                // Add at least one custom question on error
+                addCustomQuestion();
+            }
+        }
+
+        // Handle form submission
+        document.getElementById('questionsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const petName = document.getElementById('petName').value;
+            const birthCity = document.getElementById('birthCity').value;
+            const favoriteColor = document.getElementById('favoriteColor').value;
+            const mothersName = document.getElementById('mothersName').value;
+            const messageDiv = document.getElementById('message');
+
+            // Collect all custom questions
+            const customQuestions = [];
+            const questionPairs = document.querySelectorAll('.custom-question-pair');
+            
+            questionPairs.forEach(pair => {
+                const question = pair.querySelector('.custom-question').value;
+                const answer = pair.querySelector('.custom-answer').value;
+                if (question && answer) {
+                    customQuestions.push({ question, answer });
+                }
+            });
+
+            if (customQuestions.length === 0) {
+                messageDiv.textContent = 'Please add at least one business insight to complete your profile.';
+                messageDiv.className = 'message error';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/save-responses', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ petName, birthCity, favoriteColor, mothersName, customQuestions }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    messageDiv.textContent = 'Profile completed successfully! Redirecting to secure login...';
+                    messageDiv.className = 'message success';
+                    
+                    // Auto logout after 2 seconds
+                    setTimeout(async () => {
+                        await fetch('/api/logout', { method: 'POST' });
+                        window.location.href = '/';
+                    }, 2000);
+                } else {
+                    messageDiv.textContent = data.error;
+                    messageDiv.className = 'message error';
+                }
+            } catch (error) {
+                messageDiv.textContent = 'An error occurred. Please try again.';
+                messageDiv.className = 'message error';
+            }
+        });
+
+        // Add custom question button event
+        document.getElementById('addCustomQuestionBtn').addEventListener('click', () => {
+            addCustomQuestion();
+        });
+
+        // Load existing responses on page load
+        loadExistingResponses();
+    </script>
+</body>
+</html>

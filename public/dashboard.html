@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - InsightPro Business Solutions</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <a href="/" class="logo">
+                <div class="logo-icon">IP</div>
+                <span class="company-name">InsightPro</span>
+            </a>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="form-container">
+            <h1>Your Dashboard</h1>
+            <div id="previousResponses" style="display: none;">
+                <h2>Your Profile Information</h2>
+                <div id="responsesList"></div>
+                <div class="button-group">
+                    <button id="updateBtn" class="btn-primary">Update Information</button>
+                    <button id="logoutBtn" class="btn-secondary">Secure Logout</button>
+                </div>
+            </div>
+            <div id="noResponses" style="display: none;">
+                <p>Complete your profile to get started with InsightPro's personalized business solutions.</p>
+                <button id="startQuestionsBtn" class="btn-primary">Complete Profile</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadDashboard() {
+            try {
+                const response = await fetch('/api/user-responses');
+                const data = await response.json();
+
+                if (data && (data.pet_name || data.custom_questions?.length > 0)) {
+                    // User has previous responses
+                    document.getElementById('previousResponses').style.display = 'block';
+                    
+                    let html = '';
+                    
+                    // Show basic responses if they exist
+                    if (data.pet_name) {
+                        html += `
+                            <h3>Personal Details</h3>
+                            <p><strong>Companion Name:</strong> ${data.pet_name}</p>
+                            <p><strong>Origin City:</strong> ${data.birth_city}</p>
+                            <p><strong>Preferred Color:</strong> ${data.favorite_color}</p>
+                            <p><strong>Family Reference:</strong> ${data.mothers_name}</p>
+                        `;
+                    }
+                    
+                    // Show custom questions if they exist
+                    if (data.custom_questions && data.custom_questions.length > 0) {
+                        html += `<h3>Custom Business Insights</h3>`;
+                        data.custom_questions.forEach((cq, index) => {
+                            html += `<p><strong>Insight ${index + 1}: ${cq.question}</strong><br>Response: ${cq.answer}</p>`;
+                        });
+                    }
+                    
+                    if (data.created_at) {
+                        html += `<p><small>Last updated: ${new Date(data.created_at).toLocaleDateString()}</small></p>`;
+                    }
+                    
+                    document.getElementById('responsesList').innerHTML = html;
+                } else {
+                    // No previous responses
+                    document.getElementById('noResponses').style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        document.getElementById('updateBtn')?.addEventListener('click', () => {
+            window.location.href = '/questions';
+        });
+
+        document.getElementById('startQuestionsBtn')?.addEventListener('click', () => {
+            window.location.href = '/questions';
+        });
+
+        document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        });
+
+        // Load dashboard on page load
+        loadDashboard();
+    </script>
+</body>
+</html>
